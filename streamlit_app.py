@@ -159,6 +159,14 @@ with st.form("rag_query_form"):
                 answer = output.get("answer", "")
                 sources = output.get("sources", [])
                 num_contexts = output.get("num_contexts", 0)
+                requires_review = output.get("requires_human_review", False)
+                review_reasons = output.get("review_reasons", [])
+
+                if requires_review:
+                    reasons_text = ", ".join(review_reasons) if review_reasons else "vérification requise"
+                    st.warning(
+                        f"⚠️ Validation humaine recommandée avant envoi externe ({reasons_text})."
+                    )
 
                 st.subheader("Réponse")
                 st.write(answer or "(Aucune réponse générée)")
@@ -167,5 +175,5 @@ with st.form("rag_query_form"):
                     st.caption(f"Sources ({num_contexts} extraits utilisés) :")
                     for s in sources:
                         st.write(f"- `{s}`")
-            except Exception as exc:
+            except (requests.RequestException, RuntimeError, TimeoutError) as exc:
                 st.error(f"Erreur lors de la requête : {exc}")

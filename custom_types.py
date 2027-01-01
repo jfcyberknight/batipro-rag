@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class RAGChunkAndSrc(BaseModel):
@@ -27,3 +27,6 @@ class RAGQueryResult(BaseModel):
     answer: str
     sources: list[str]
     num_contexts: int
+    pii_redactions: int = 0
+    requires_human_review: bool = False
+    review_reasons: list[str] = Field(default_factory=list)

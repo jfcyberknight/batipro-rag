@@ -16,11 +16,18 @@ from custom_types import (
     RAGUpsertResult,
 )
 from data_loader import embed_texts, get_gemini_client, load_and_chunk_pdf
+from guardrails import evaluate_human_review
+from pii import mask_pii
 from vector_db import QdrantStorage
 
 load_dotenv()
 
 CHAT_MODEL = os.getenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash")
+
+
+def build_chunk_id(source_id: str, chunk_index: int) -> str:
+    """Return a deterministic UUIDv5 chunk identifier for idempotent Qdrant upserts."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source_id}:{chunk_index}"))
 
 inngest_client = inngest.Inngest(
     app_id="batipro_rag_app",
@@ -58,17 +65,15 @@ async def rag_ingest_pdf(ctx: inngest.Context) -> dict:
         if not chunks:
             return RAGUpsertResult(ingested=0)
 
-        vectors = embed_texts(chunks)
-        ids = [
-            str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source_id}:{i}"))
-            for i in range(len(chunks))
-        ]
+        sanitized_chunks = [mask_pii(chunk).masked_text for chunk in chunks]
+        vectors = embed_texts(sanitized_chunks)
+        ids = [build_chunk_id(source_id, i) for i in range(len(sanitized_chunks))]
         payloads = [
-            {"source": source_id, "text": chunks[i]}
-            for i in range(len(chunks))
+            {"source": source_id, "text": sanitized_chunks[i]}
+            for i in range(len(sanitized_chunks))
         ]
         QdrantStorage().upsert(ids, vectors, payloads)
-        return RAGUpsertResult(ingested=len(chunks))
+        return RAGUpsertResult(ingested=len(sanitized_chunks))
 
     chunks_and_src = await ctx.step.run(
         "load-and-chunk",
@@ -126,22 +131,36 @@ async def rag_query_pdf_ai(ctx: inngest.Context) -> dict:
 
     question = ctx.event.data["question"]
     top_k = int(ctx.event.data.get("top_k", 5))
+    estimated_amount_cad = ctx.event.data.get("estimated_amount_cad")
+    sanitized_question = mask_pii(question)
 
     found = await ctx.step.run(
         "embed-and-search",
-        lambda: _search(question, top_k),
+        lambda: _search(sanitized_question.masked_text, top_k),
         output_type=RAGSearchResult,
     )
 
     answer = await ctx.step.run(
         "generate-llm-answer",
-        lambda: _generate_answer(question, found.contexts),
+        lambda: _generate_answer(sanitized_question.masked_text, found.contexts),
+    )
+
+    review = evaluate_human_review(
+        question,
+        num_contexts=len(found.contexts),
+        estimated_amount_cad=(
+            float(estimated_amount_cad) if estimated_amount_cad is not None else None
+        ),
+        redactions=sanitized_question.redactions,
     )
 
     result = RAGQueryResult(
         answer=answer,
         sources=found.sources,
         num_contexts=len(found.contexts),
+        pii_redactions=sanitized_question.redactions,
+        requires_human_review=review.requires_human_review,
+        review_reasons=review.reasons,
     )
     return result.model_dump()
 
