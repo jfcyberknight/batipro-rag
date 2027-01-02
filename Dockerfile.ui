@@ -1,0 +1,18 @@
+FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev
+COPY streamlit_app.py ./
+COPY data/sample_pdfs ./data/sample_pdfs
+
+FROM python:3.13-slim-bookworm AS runner
+WORKDIR /app
+ENV PATH="/app/.venv/bin:$PATH"
+ENV PORT=8501
+COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/streamlit_app.py ./
+COPY --from=builder /app/data/sample_pdfs ./data/sample_pdfs
+RUN useradd --create-home appuser
+USER appuser
+EXPOSE 8501
+CMD ["sh", "-c", "streamlit run streamlit_app.py --server.port=${PORT:-8501} --server.address=0.0.0.0 --server.headless=true"]

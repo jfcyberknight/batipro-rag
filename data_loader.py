@@ -6,6 +6,8 @@ from google.genai import types
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.readers.file import PDFReader
 
+from custom_types import DocumentChunk
+
 load_dotenv()
 
 EMBED_MODEL = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
@@ -30,14 +32,25 @@ def get_gemini_client() -> genai.Client:
     return _client
 
 
-def load_and_chunk_pdf(path: str) -> list[str]:
-    """Load a PDF file and split its text into overlapping chunks."""
+def load_and_chunk_pdf_with_pages(path: str) -> list[DocumentChunk]:
+    """Load a PDF file and split its text into overlapping chunks with page labels."""
     docs = PDFReader().load_data(file=path)
-    texts = [d.text for d in docs if getattr(d, "text", None)]
-    chunks: list[str] = []
-    for text in texts:
-        chunks.extend(_splitter.split_text(text))
+    chunks: list[DocumentChunk] = []
+    for doc in docs:
+        text = getattr(doc, "text", None)
+        if not text:
+            continue
+        metadata = getattr(doc, "metadata", None) or {}
+        raw_page = metadata.get("page_label")
+        page_label = str(raw_page) if raw_page is not None else None
+        for piece in _splitter.split_text(text):
+            chunks.append(DocumentChunk(text=piece, page_label=page_label))
     return chunks
+
+
+def load_and_chunk_pdf(path: str) -> list[str]:
+    """Load a PDF file and split its text into overlapping text chunks."""
+    return [chunk.text for chunk in load_and_chunk_pdf_with_pages(path)]
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:

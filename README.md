@@ -7,7 +7,7 @@ Application RAG de niveau production construite en Python selon le tutoriel de T
 - **Inngest** : orchestration fiable, étapes durables (`ctx.step.run`), throttling et rate limiting
 - **LlamaIndex** (`data_loader.py`) : lecture de PDF (`PDFReader`) et découpage (`SentenceSplitter`)
 - **Qdrant** (`vector_db.py`) : base de données vectorielle
-- **Gemini** : embeddings (`gemini-embedding-001`) et génération (`gemini-2.5-flash`)
+- **Gemini** : embeddings (`gemini-embedding-001`) et génération (`gemini-3.5-flash-lite`)
 - **Streamlit** (`streamlit_app.py`) : interface web pour importer des PDF et poser des questions
 
 ## Prérequis & Configuration

@@ -67,7 +67,7 @@ Variables documentées dans `.env.example` (injectées en exécution via Doppler
 
 ```env
 GEMINI_API_KEY=your-gemini-api-key-here
-GEMINI_CHAT_MODEL=gemini-2.5-flash
+GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
 GEMINI_EMBED_MODEL=gemini-embedding-001
 GEMINI_EMBED_DIM=3072
 
@@ -236,13 +236,32 @@ EXPOSE 8000
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-### Checklist pré-mise en ligne
+### Checklist pré-mise en ligne & Déploiement Hello World automatique
 
-- `docker build -t batipro-rag:latest .` réussit sans erreur.
-- Variables injectées depuis Doppler (`prd`) ou Secret Manager (`GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `GEMINI_EMBED_MODEL`, `GEMINI_EMBED_DIM`, `QDRANT_URL`, `QDRANT_COLLECTION`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`).
-- Instance Qdrant managée (ou volume persistant sauvegardé) configurée avec dimension `3072` et distance `COSINE`.
-- Healthcheck HTTP configuré sur `GET /health` (attente HTTP 200, `{"status": "ok", "company": "BâtiPro Construction Inc."}`).
-- Politique de rétention Loi 25 documentée (localisation des données au Canada : Google Cloud Run `northamerica-northeast1` Montréal, Fly.io `yul`/`yyz`, ou Railway).
+Dès l'initialisation d'un nouveau projet (avant même d'ajouter des fonctionnalités avancées), configurer et déployer immédiatement un squelette **Hello World** fonctionnel pour valider toute la chaîne CI/CD de bout en bout :
+
+1. **Endpoints de base obligatoires** :
+   - `GET /` → `{"message": "Hello World — <Nom Projet>", "status": "ok", "health": "/health", "docs": "/docs"}`
+   - `GET /health` → `{"status": "ok", ...}` (HTTP 200)
+2. **Configuration automatique du dépôt & secrets** :
+   - Lier Doppler (`doppler login && doppler setup --project <projet> --config dev`).
+   - Créer le dépôt GitHub, les 3 branches (`dev`, `staging`, `main`), protéger `main` (PR obligatoire, `enforce_admins: true`) et activer `.github/workflows/ci.yml`.
+3. **Déploiement initial automatique (Railway recommandé pour 0 \$ sans carte, ou Cloud Run / Fly.io)** :
+   - **Railway** (`railway.toml` + `Dockerfile`) :
+     ```powershell
+     npm install -g @railway/cli
+     railway login
+     railway init
+     railway up --detach
+     railway domain
+     ```
+   - **Google Cloud Run** (`deploy/cloudrun.ps1`, région `northamerica-northeast1` Montréal)
+   - **Fly.io** (`fly.toml`, région `yul` Montréal)
+4. **Vérifications pré-mise en ligne** :
+   - `docker build -t batipro-rag:latest .` réussit sans erreur.
+   - Variables injectées depuis Doppler (`stg`/`prd`) ou la plateforme cloud (`GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `GEMINI_EMBED_MODEL`, `GEMINI_EMBED_DIM`, `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION`, `DATABASE_URL`).
+   - `GET <URL_DEPLOYEE>/` retourne HTTP 200 (`Hello World`) et `GET <URL_DEPLOYEE>/health` retourne HTTP 200 (`{"status": "ok"}`).
+   - Politique de rétention Loi 25 documentée (données hébergées au Canada : Montréal `northamerica-northeast1` / `yul`, Qdrant Cloud + Neon PostgreSQL).
 
 ---
 

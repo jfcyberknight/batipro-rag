@@ -41,8 +41,12 @@ def test_rag_query_result_rejects_invalid_types() -> None:
         )
 
 
-def test_health_endpoint() -> None:
+def test_root_and_health_endpoints() -> None:
     client = TestClient(app)
+    root = client.get("/")
+    assert root.status_code == 200
+    assert "Hello World" in root.json()["message"]
+
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {
