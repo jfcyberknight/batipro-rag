@@ -1,6 +1,19 @@
 # Guide d'utilisation — BâtiPro Construction Inc. (Assistant RAG)
 
-Ce guide explique comment démarrer, utiliser au quotidien, tester, déployer gratuitement et éteindre l'application **BâtiPro RAG** (`batipro-rag`).
+Ce guide explique à qui s'adresse l'application **BâtiPro RAG** (`batipro-rag`), puis comment la démarrer, l'utiliser au quotidien, la tester, la déployer gratuitement et l'éteindre.
+
+---
+
+## Public cible & Rôles métier
+
+**Aucune compétence informatique n'est requise pour utiliser l'interface web.** L'application s'adresse directement aux équipes métier d'une entreprise de construction ou d'ingénierie :
+
+| Onglet / Espace | Métiers utilisateurs | Usage concret au quotidien |
+| :--- | :--- | :--- |
+| **💬 Assistant RAG** | Chefs de chantier, contremaîtres, surintendants, chargés de projet, estimateurs, ingénieurs & techniciens QA/QC | Retrouver en quelques secondes une consigne SST (EPI, échafaudages, urgences), un montant de lot, une pénalité de retard ou une norme béton (MPa, temps froid) avec **citation de la page**. |
+| **📁 Documents** | Coordonnateurs de projet, adjoints administratifs, responsables SST ou qualité | Téléverser les nouveaux devis, addendas, guides de sécurité et manuels qualité ; supprimer les anciennes versions obsolètes en un clic. |
+| **🛡️ Révision humaine & Audit** | Chargés de projet seniors, directeurs des opérations, responsables SST / conformité **Loi 25** | Approuver ou rejeter les réponses sensibles (montant `>= 1 000 $ CAD`, contrat, litige, accident/CNESST, PII masqués), conserver la piste d'audit et suivre le coût Gemini. |
+| **Infrastructure & Secrets** *(en arrière-plan)* | Développeur / Intégrateur IA | Déploiement Docker/Cloud, secrets Doppler, Qdrant, PostgreSQL, tests CI et maintenance (transparent pour les utilisateurs finaux). |
 
 ---
 
