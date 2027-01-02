@@ -67,7 +67,7 @@ Variables documentées dans `.env.example` (injectées en exécution via Doppler
 
 ```env
 GEMINI_API_KEY=your-gemini-api-key-here
-GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
+GEMINI_CHAT_MODEL=gemini-2.5-flash
 GEMINI_EMBED_MODEL=gemini-embedding-001
 GEMINI_EMBED_DIM=3072
 
@@ -78,21 +78,18 @@ INNGEST_API_BASE=http://127.0.0.1:8288/v1
 INNGEST_DEV=1
 ```
 
-Commandes de démarrage local :
+Commandes de démarrage local (tout-en-un via Docker Compose + Doppler) :
 
 ```powershell
-# 1. Qdrant
-docker compose up -d
-
-# 2. Backend FastAPI + Inngest avec Doppler (projet gemini-ai, config dev)
-doppler run -- uv run uvicorn main:app --reload --port 8000
-
-# 3. Serveur de développement Inngest
-npx inngest-cli@latest dev -u http://127.0.0.1:8000/api/inngest --no-discovery
-
-# 4. Interface Streamlit avec Doppler
-doppler run -- uv run streamlit run streamlit_app.py
+# Démarrer toute la stack en local dans Docker (Qdrant + PostgreSQL + FastAPI + Streamlit)
+doppler run -- docker compose up --build -d
 ```
+- API Hello World : http://localhost:8000/
+- API Health / Docs : http://localhost:8000/health et http://localhost:8000/docs
+- Interface Streamlit : http://localhost:8501
+- Qdrant Dashboard : http://localhost:6333/dashboard
+
+*(Mode développement natif sans Docker pour l'app : `docker compose up -d qdrant postgres`, puis `doppler run -- uv run uvicorn main:app --reload --port 8000` et `doppler run -- uv run streamlit run streamlit_app.py`.)*
 
 ---
 
@@ -246,17 +243,22 @@ Dès l'initialisation d'un nouveau projet (avant même d'ajouter des fonctionnal
 2. **Configuration automatique du dépôt & secrets** :
    - Lier Doppler (`doppler login && doppler setup --project <projet> --config dev`).
    - Créer le dépôt GitHub, les 3 branches (`dev`, `staging`, `main`), protéger `main` (PR obligatoire, `enforce_admins: true`) et activer `.github/workflows/ci.yml`.
-3. **Déploiement initial automatique (Railway recommandé pour 0 \$ sans carte, ou Cloud Run / Fly.io)** :
-   - **Railway** (`railway.toml` + `Dockerfile`) :
+3. **Déploiement initial automatique 100 % gratuit (0 \$/mois — 3 options supportées)** :
+   - **Option 1 — Google Cloud Run (Always Free, Montréal `northamerica-northeast1`, scale-to-zero)** :
      ```powershell
-     npm install -g @railway/cli
-     railway login
-     railway init
-     railway up --detach
-     railway domain
+     gcloud auth login
+     .\deploy\cloudrun.ps1 -ProjectId <VOTRE_PROJECT_ID> -Region northamerica-northeast1
      ```
-   - **Google Cloud Run** (`deploy/cloudrun.ps1`, région `northamerica-northeast1` Montréal)
-   - **Fly.io** (`fly.toml`, région `yul` Montréal)
+     *(Nécessite un compte de facturation GCP actif ; reste à 0 \$/mois sous les quotas Always Free : 2 M requêtes, 180k vCPU-s, 360k GiB-s, `--max-instances 2`.)*
+     **Extinction fin de session (0 \$ garanti)** :
+     ```powershell
+     .\deploy\teardown-cloudrun.ps1 -ProjectId <VOTRE_PROJECT_ID> -CleanRegistry
+     ```
+   - **Option 2 — Render.com (Free Web Service, 0 \$ sans carte bancaire)** :
+     - Utiliser le Blueprint `render.yaml` à la racine du dépôt (déploiement automatique depuis GitHub `main`, `plan: free`, `healthCheckPath: /health`).
+   - **Option 3 — Hugging Face Spaces (Docker SDK, 0 \$ sans carte bancaire, 2 vCPU / 16 Go RAM)** :
+     - Créer un Space Docker pointant vers `Dockerfile` (`app_port: 8000`) et définir `GEMINI_API_KEY` dans les Secrets du Space.
+   - *(Bonus portable : `fly.toml` pour Fly.io région `yul` et `railway.toml` si abonnement Railway actif.)*
 4. **Vérifications pré-mise en ligne** :
    - `docker build -t batipro-rag:latest .` réussit sans erreur.
    - Variables injectées depuis Doppler (`stg`/`prd`) ou la plateforme cloud (`GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `GEMINI_EMBED_MODEL`, `GEMINI_EMBED_DIM`, `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION`, `DATABASE_URL`).
