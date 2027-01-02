@@ -86,6 +86,94 @@ st.caption(
     "Assistant documentaire RAG — Loi 25 (FastAPI • Inngest • LlamaIndex • Qdrant • Gemini • PostgreSQL)"
 )
 
+PRESET_SCENARIOS: list[dict] = [
+    {
+        "id": "epi",
+        "label": "🦺 Sécurité — EPI obligatoires (Auto-approuvé)",
+        "question": "Quels sont les EPI obligatoires sur un chantier BâtiPro ?",
+        "docs": ["guide_securite_chantier_batipro.pdf"],
+        "amount": 0.0,
+        "expected": (
+            "Casque homologué CSA Type 2, bottes à embout d'acier et semelle anti-perforation, "
+            "dossard haute visibilité classe 2 minimum, lunettes de protection latérale, et gants "
+            "anti-coupure niveau A4 pour l'acier d'armature/coffrages. "
+            "Statut attendu : `auto_approved` • Source : `guide_securite_chantier_batipro.pdf — p. 1`."
+        ),
+    },
+    {
+        "id": "horizon",
+        "label": "🏢 Projet Horizon — Budget, livraison & pénalité (Révision humaine)",
+        "question": (
+            "Quel est le budget global du Projet Horizon, la date de livraison provisoire "
+            "et le montant de la pénalité de retard ?"
+        ),
+        "docs": ["soumission_projet_horizon_2027.pdf"],
+        "amount": 2500.0,
+        "expected": (
+            "Budget global approuvé : `14 850 000 $ CAD` hors taxes ; livraison provisoire : `15 mai 2028` ; "
+            "pénalité de retard : `2 500 $ CAD / jour ouvrable` après le `30 mai 2028`. "
+            "Statut attendu : `pending_human_review` (`amount_above_threshold_1000`)."
+        ),
+    },
+    {
+        "id": "beton",
+        "label": "🧱 Qualité Béton — Temps froid & chlorure de calcium (Auto-approuvé)",
+        "question": (
+            "Quelles précautions appliquer pour le bétonnage sous 5 °C et peut-on utiliser "
+            "du chlorure de calcium ?"
+        ),
+        "docs": ["manuel_procedures_qualite_beton.pdf"],
+        "amount": 0.0,
+        "expected": (
+            "Isoler les coffrages avec des matelas thermiques `R-10`, maintenir le béton à au moins "
+            "`10 °C` pendant `72 heures` via enceintes chauffées. Les accélérateurs au chlorure de "
+            "calcium sont **strictement interdits** en présence d'acier d'armature. "
+            "Statut attendu : `auto_approved`."
+        ),
+    },
+    {
+        "id": "loi25_pii",
+        "label": "🛡️ Test Loi 25 — Masquage PII + Urgence CNESST (Révision humaine)",
+        "question": (
+            "Urgent : suite à un accident CNESST, joindre jean.tremblay@example.ca au "
+            "514-555-0199 (NAS 123-456-789, G1R 4P5) — quelle est la procédure d'urgence ?"
+        ),
+        "docs": ["guide_securite_chantier_batipro.pdf"],
+        "amount": 0.0,
+        "expected": (
+            "Composer le `911`, aviser le surintendant sur le `canal radio 1`, trousse + DEA dans "
+            "la `roulotte de chantier A (entrée nord)`, consigner au registre SST dans les `2 heures`. "
+            "**4 PII masqués** avant envoi à Gemini • Statut attendu : `pending_human_review` "
+            "(`pii_detected_before_llm`, `keyword_urgent`, `keyword_accident`, `keyword_cnesst`)."
+        ),
+    },
+    {
+        "id": "hors_contexte",
+        "label": "🚫 Test Anti-hallucination — Question hors documents",
+        "question": (
+            "Quelle est la politique de télétravail et de remboursement de cellulaire chez BâtiPro ?"
+        ),
+        "docs": [],
+        "amount": 0.0,
+        "expected": (
+            "L'assistant indique clairement que cette information ne figure pas dans les documents "
+            "internes fournis (aucune invention). "
+            "Statut attendu : `pending_human_review` (`keyword_remboursement`)."
+        ),
+    },
+]
+
+if "rag_question" not in st.session_state:
+    st.session_state["rag_question"] = ""
+if "rag_selected_docs" not in st.session_state:
+    st.session_state["rag_selected_docs"] = []
+if "rag_estimated_amount" not in st.session_state:
+    st.session_state["rag_estimated_amount"] = 0.0
+if "rag_expected_result" not in st.session_state:
+    st.session_state["rag_expected_result"] = ""
+if "rag_scenario_label" not in st.session_state:
+    st.session_state["rag_scenario_label"] = ""
+
 tab_chat, tab_docs, tab_reviews = st.tabs(
     ["💬 Assistant RAG", "📁 Documents", "🛡️ Révision humaine & Audit"]
 )
@@ -99,22 +187,53 @@ with tab_chat:
     except requests.RequestException:
         st.info("API non joignable ou Qdrant vide — importez un document dans l'onglet Documents.")
 
+    with st.expander("🧪 Scénarios de démonstration pré-remplis (avec résultat attendu)", expanded=True):
+        st.caption(
+            "Cliquez sur un scénario pour pré-remplir la question, le filtre document et le montant, "
+            "puis cliquez sur « Interroger l'assistant » pour comparer avec le résultat attendu."
+        )
+        for scenario in PRESET_SCENARIOS:
+            c_txt, c_btn = st.columns([4, 1])
+            c_txt.markdown(f"**{scenario['label']}**  \n_{scenario['question']}_")
+            if c_btn.button("Pré-remplir", key=f"preset_{scenario['id']}"):
+                st.session_state["rag_question"] = scenario["question"]
+                st.session_state["rag_selected_docs"] = [
+                    d for d in scenario["docs"] if d in indexed_docs
+                ]
+                st.session_state["rag_estimated_amount"] = float(scenario["amount"])
+                st.session_state["rag_expected_result"] = scenario["expected"]
+                st.session_state["rag_scenario_label"] = scenario["label"]
+                st.rerun()
+
+    if st.session_state["rag_expected_result"]:
+        st.info(
+            f"**Résultat attendu ({st.session_state['rag_scenario_label']}) :**  \n"
+            f"{st.session_state['rag_expected_result']}"
+        )
+
+    valid_selected_docs = [
+        d for d in st.session_state["rag_selected_docs"] if d in indexed_docs
+    ]
+    st.session_state["rag_selected_docs"] = valid_selected_docs
+
     with st.form("rag_query_form"):
         question = st.text_input(
             "Votre question",
+            key="rag_question",
             placeholder="Ex : Quels sont les EPI obligatoires sur le chantier Horizon ?",
         )
         col_a, col_b, col_c = st.columns([2, 1, 1])
         selected_docs = col_a.multiselect(
             "Filtrer par document (optionnel)",
             options=indexed_docs,
+            key="rag_selected_docs",
         )
         top_k = col_b.number_input("Passages (top_k)", min_value=1, max_value=20, value=5)
         estimated_amount = col_c.number_input(
             "Montant estimé CAD (optionnel)",
             min_value=0.0,
-            value=0.0,
             step=100.0,
+            key="rag_estimated_amount",
         )
         submitted = st.form_submit_button("Interroger l'assistant")
 
