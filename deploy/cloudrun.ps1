@@ -71,18 +71,37 @@ try {
     Write-Host "Health check: $ApiUrl/health"
 
     if ($DeployUi) {
+        $uiImage = "$Region-docker.pkg.dev/$ProjectId/cloud-run-source-deploy/batipro-rag-ui:latest"
+        Write-Host "Building batipro-rag-ui image ($uiImage)..."
+        gcloud builds submit . `
+            --project $ProjectId `
+            --region $Region `
+            --config deploy/cloudbuild.ui.yaml `
+            --substitutions "_IMAGE=$uiImage" `
+            --quiet
+        if ($LASTEXITCODE -ne 0) {
+            throw "UI Cloud Build failed with exit code $LASTEXITCODE"
+        }
+
         Write-Host "Deploying batipro-rag-ui to Cloud Run ($Region)..."
-        Copy-Item -Path Dockerfile.ui -Destination Dockerfile.cloudrun.tmp -Force
         gcloud run deploy batipro-rag-ui `
             --project $ProjectId `
             --region $Region `
-            --source . `
+            --image $uiImage `
             --allow-unauthenticated `
             --port 8501 `
             --max-instances 2 `
             --set-env-vars "API_BASE_URL=$ApiUrl" `
             --quiet
-        Remove-Item -Path Dockerfile.cloudrun.tmp -Force -ErrorAction SilentlyContinue
+        if ($LASTEXITCODE -ne 0) {
+            throw "UI Cloud Run deployment failed with exit code $LASTEXITCODE"
+        }
+
+        $UiUrl = (gcloud run services describe batipro-rag-ui `
+            --project $ProjectId `
+            --region $Region `
+            --format "value(status.url)")
+        Write-Host "Frontend Streamlit deployed at: $UiUrl"
     }
 } finally {
     if (Test-Path $envFile) {
