@@ -1,58 +1,52 @@
 # BâtiPro Construction Inc. — Assistant Documentaire RAG
 
-Application RAG de niveau production construite en Python selon le tutoriel de Tech With Tim (`https://youtu.be/AUQJ9eeP-Ls`), adaptée à une entreprise fictive de construction (**BâtiPro Construction Inc.**).
+Application RAG de niveau production en Python 3.13 conforme aux principes de la **Loi 25 (Québec)**, construite pour **BâtiPro Construction Inc.** avec gestion des secrets via **Doppler** et déploiement conteneurisé gratuit.
+
+📘 **Guide complet d'utilisation** : voir [docs/GUIDE_UTILISATION.md](docs/GUIDE_UTILISATION.md).
 
 ## Stack technique
-- **FastAPI** (`main.py`) : API backend exposant les fonctions Inngest et `/health`
-- **Inngest** : orchestration fiable, étapes durables (`ctx.step.run`), throttling et rate limiting
-- **LlamaIndex** (`data_loader.py`) : lecture de PDF (`PDFReader`) et découpage (`SentenceSplitter`)
-- **Qdrant** (`vector_db.py`) : base de données vectorielle
-- **Gemini** : embeddings (`gemini-embedding-001`) et génération (`gemini-2.5-flash`)
-- **Streamlit** (`streamlit_app.py`) : interface web pour importer des PDF et poser des questions
+- **FastAPI** (`main.py`) : API REST (`/`, `/health`, `/api/ingest`, `/api/query`, `/api/documents`, `/api/reviews`) + fonctions Inngest
+- **Inngest** : orchestration durable, throttling et rate limiting
+- **LlamaIndex** (`data_loader.py`) : lecture PDF avec numéros de page (`PDFReader`) et découpage (`SentenceSplitter`)
+- **Qdrant** (`vector_db.py`) : base vectorielle avec filtre par document, citations par page et suppression par `source_id`
+- **Google Gemini (`google-genai`)** : embeddings (`gemini-embedding-001`, 3072 dims) et génération (`gemini-3.5-flash-lite`) avec suivi des tokens/coûts
+- **PostgreSQL 16** (`audit_db.py`, `migrations/`) : journal d'audit Loi 25 et file de révision humaine (`pending_human_review` → `approved` / `rejected`)
+- **Garde-fous Loi 25** (`pii.py`, `guardrails.py`) : masquage PII avant Gemini + règles déterministes *human-in-the-loop*
+- **Streamlit** (`streamlit_app.py`) : interface 3 onglets (*Assistant RAG*, *Documents*, *Révision humaine & Audit*)
+- **Qualité & CI** : `uv`, `pytest` (15 tests), `ruff`, GitHub Actions (`.github/workflows/ci.yml`), workflow Git `dev` → `staging` → `main` (protégée)
 
-## Prérequis & Configuration
+## Démarrage rapide (Docker + Doppler)
 
-### Option A — Avec Doppler CLI (recommandé)
-1. Installer Doppler CLI (si absent) :
-   ```powershell
-   winget install Doppler.doppler
-   ```
-2. Authentifier et lier le dossier au projet Doppler :
-   ```powershell
-   doppler login
-   doppler setup
-   ```
-   Variables attendues dans Doppler (voir `.env.example`) : `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `GEMINI_EMBED_MODEL`, `GEMINI_EMBED_DIM`, `QDRANT_URL`, `QDRANT_COLLECTION`, `INNGEST_API_BASE`, `INNGEST_DEV`.
+```powershell
+# 1. Authentifier et lier Doppler (une seule fois)
+doppler login
+doppler setup --project gemini-ai --config dev
 
-3. Démarrer **Qdrant** (via Docker) :
-   ```powershell
-   docker compose up -d
-   ```
-   Dashboard Qdrant : http://localhost:6333/dashboard
+# 2. Démarrer toute la stack en local (Qdrant + PostgreSQL + API + Streamlit)
+doppler run -- docker compose up --build -d
+```
 
-4. Démarrer le backend **FastAPI** avec Doppler :
-   ```powershell
-   doppler run -- uv run uvicorn main:app --reload --port 8000
-   ```
+- **Interface Streamlit** : http://localhost:8501
+- **API Hello World / Docs** : http://localhost:8000/ et http://localhost:8000/docs
+- **Qdrant Dashboard** : http://localhost:6333/dashboard
 
-5. Démarrer le serveur de développement **Inngest** (dans un second terminal) :
-   ```powershell
-   npx inngest-cli@latest dev -u http://127.0.0.1:8000/api/inngest --no-discovery
-   ```
-   Dashboard Inngest : http://127.0.0.1:8288
+Pour arrêter la stack locale :
+```powershell
+docker compose down
+```
 
-6. Démarrer l'interface **Streamlit** avec Doppler (dans un troisième terminal) :
-   ```powershell
-   doppler run -- uv run streamlit run streamlit_app.py
-   ```
-   Interface Streamlit : http://localhost:8501
+## Déploiement Cloud (0 $/mois) & Extinction fin de session
+- **Google Cloud Run (Montréal `northamerica-northeast1`)** :
+  - Déployer : `.\deploy\cloudrun.ps1 -ProjectId <PROJECT_ID> -Region northamerica-northeast1`
+  - Éteindre en fin de session (0 $ garanti) : `.\deploy\teardown-cloudrun.ps1 -ProjectId <PROJECT_ID> -CleanRegistry`
+- **Render.com (0 $ sans carte)** : Blueprint `render.yaml`
+- **Hugging Face Spaces (0 $ sans carte)** : `deploy/huggingface_README.md`
 
-### Option B — Avec fichier `.env` local
-1. Renseigner votre clé Gemini dans `.env` :
-   ```env
-   GEMINI_API_KEY=AIza...
-   ```
-2. Lancer les mêmes commandes sans le préfixe `doppler run --`.
+## Tests & Lint
+```powershell
+uv run ruff check .
+uv run pytest -v
+```
 
 ## Documents de démonstration
 Trois PDF réalistes pour **BâtiPro Construction Inc.** sont inclus dans `data/sample_pdfs/` :
