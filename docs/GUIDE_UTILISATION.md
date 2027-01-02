@@ -10,6 +10,18 @@ Ce guide explique comment démarrer, utiliser au quotidien, tester, déployer gr
 - **Docker Desktop** démarré
 - **Doppler CLI** authentifié et lié au projet `gemini-ai` (config `dev`, contenant `GEMINI_API_KEY`)
 
+### Initialiser ou mettre à jour automatiquement les variables dans Doppler (`dev`, `stg`, `prd`)
+```powershell
+# Crée toutes les variables manquantes dans dev, stg et prd sans écraser GEMINI_API_KEY
+.\deploy\setup-doppler.ps1 -Project gemini-ai
+
+# Exemple pour injecter Qdrant Cloud + Neon PostgreSQL en staging/production
+.\deploy\setup-doppler.ps1 -Project gemini-ai -Configs stg,prd -Force `
+    -QdrantUrl "https://<cluster>.qdrant.io:6333" `
+    -QdrantApiKey "<QDRANT_KEY>" `
+    -DatabaseUrl "postgresql://<user>:<pass>@<host>/<db>?sslmode=require"
+```
+
 ### Lancer toute la stack en une seule commande
 Depuis le dossier `c:\repository\batipro-rag` :
 

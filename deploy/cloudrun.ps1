@@ -19,18 +19,39 @@ $dopplerExe = if ($dopplerCmd) {
 
 $envFile = Join-Path $env:TEMP "batipro-cloudrun-env-$([guid]::NewGuid().ToString('N')).yaml"
 try {
-    $geminiKey = ""
-    if ($dopplerExe) {
-        $geminiKey = (& $dopplerExe secrets get GEMINI_API_KEY --project $DopplerProject --config $DopplerConfig --plain).Trim()
-    }
-    $lines = @(
-        "GEMINI_CHAT_MODEL: `"gemini-3.5-flash-lite`"",
-        "GEMINI_EMBED_MODEL: `"gemini-embedding-001`"",
-        "GEMINI_EMBED_DIM: `"3072`"",
-        "QDRANT_COLLECTION: `"batipro_docs`""
+    $keysToSync = @(
+        "GEMINI_API_KEY",
+        "GEMINI_CHAT_MODEL",
+        "GEMINI_EMBED_MODEL",
+        "GEMINI_EMBED_DIM",
+        "QDRANT_URL",
+        "QDRANT_API_KEY",
+        "QDRANT_COLLECTION",
+        "DATABASE_URL"
     )
-    if ($geminiKey) {
-        $lines += "GEMINI_API_KEY: `"$geminiKey`""
+    $lines = @()
+    if ($dopplerExe) {
+        $rawJson = & $dopplerExe secrets download --project $DopplerProject --config $DopplerConfig --no-file --format json
+        $parsed = $rawJson | ConvertFrom-Json
+        foreach ($k in $keysToSync) {
+            $val = $parsed.$k
+            if ($null -ne $val -and "$val".Trim() -ne "") {
+                # Skip localhost URLs when deploying to Cloud Run
+                if (($k -eq "QDRANT_URL" -or $k -eq "DATABASE_URL") -and ("$val" -match "localhost|127\.0\.0\.1")) {
+                    continue
+                }
+                $escaped = "$val".Replace('\', '\\').Replace('"', '\"')
+                $lines += "${k}: `"$escaped`""
+            }
+        }
+    }
+    if ($lines.Count -eq 0) {
+        $lines = @(
+            "GEMINI_CHAT_MODEL: `"gemini-3.5-flash-lite`"",
+            "GEMINI_EMBED_MODEL: `"gemini-embedding-001`"",
+            "GEMINI_EMBED_DIM: `"3072`"",
+            "QDRANT_COLLECTION: `"batipro_docs`""
+        )
     }
     Set-Content -Path $envFile -Value ($lines -join "`n") -Encoding UTF8
 

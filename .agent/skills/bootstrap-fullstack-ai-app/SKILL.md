@@ -241,7 +241,12 @@ Dès l'initialisation d'un nouveau projet (avant même d'ajouter des fonctionnal
    - `GET /` → `{"message": "Hello World — <Nom Projet>", "status": "ok", "health": "/health", "docs": "/docs"}`
    - `GET /health` → `{"status": "ok", ...}` (HTTP 200)
 2. **Configuration automatique du dépôt & secrets** :
-   - Lier Doppler (`doppler login && doppler setup --project <projet> --config dev`).
+   - Automatiser la création des entrées Doppler (`dev`, `stg`, `prd`) sans écraser les secrets existants :
+     ```powershell
+     doppler login
+     .\deploy\setup-doppler.ps1 -Project <projet>
+     # Pour un nouveau projet : .\deploy\setup-doppler.ps1 -Project <projet> -CreateProject -GeminiApiKey <CLE>
+     ```
    - Créer le dépôt GitHub, les 3 branches (`dev`, `staging`, `main`), protéger `main` (PR obligatoire, `enforce_admins: true`) et activer `.github/workflows/ci.yml`.
 3. **Déploiement initial automatique 100 % gratuit (0 \$/mois — 3 options supportées)** :
    - **Option 1 — Google Cloud Run (Always Free, Montréal `northamerica-northeast1`, scale-to-zero)** :
